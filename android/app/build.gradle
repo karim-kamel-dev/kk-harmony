@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dev.karim.kkharmony'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'dev.karim.kkharmony'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    // The key ships in android/keystore/release.jks so every build is signed with the same one and
+    // installs over the last build instead of asking for an uninstall. It is in a public repo, so
+    // it is a build-stability key, not a security boundary: anyone can build a valid update. See
+    // the README.
+    signingConfigs {
+        release {
+            if (System.getenv('KEYSTORE_PATH')) {
+                storeType 'PKCS12'
+                storeFile file(System.getenv('KEYSTORE_PATH'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('KEYSTORE_PATH') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // WebViewAssetLoader: the page is served from https://appassets.androidplatform.net so it is a
+    // secure origin, which is what getUserMedia needs.
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
