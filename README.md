@@ -79,11 +79,15 @@ cd android && gradle assembleRelease
 The release build is made by `.github/workflows/build-apk.yml` on a `v*` tag and attached to that
 release.
 
-**The signing key is in this repo** (`android/keystore/release.jks`, password in the workflow). That
-is deliberate: the same key on every build means a new APK installs over the previous one instead of
-asking for an uninstall. It also means the signature is not a security boundary - anyone can build
-a valid update for this package. It is a personal tool published as an unfinished experiment, not
-something to distribute widely under this identity.
+**Signing.** The release key is in the repository's Actions Secrets (`KEYSTORE_BASE64`,
+`KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`), never in the repo. Every build is signed with
+the same key, so a new APK installs over the previous one; the workflow checks the certificate
+fingerprint of the finished APK and refuses to publish if it is not that key.
+
+v1.0.0 and v1.0.1 were signed with an earlier key that was committed to this repo, so it is still
+readable in the git history. Those two releases were deleted and the key was replaced: a build
+signed with the old key cannot install over v1.1.0 or anything after it. Uninstall any 1.0.x build
+before installing 1.1.0.
 
 ## Credits
 
