@@ -14,12 +14,15 @@ permissions:
   contents: write # the tag run attaches the APK to a release
 
 env:
-  # The key ships in the repo on purpose: it is the same key on every build, so a new APK
-  # installs over the previous one. It is a build-stability key, not a secret - see the README.
-  KEYSTORE_PATH: ${{ github.workspace }}/android/keystore/release.jks
-  KEYSTORE_PASSWORD: harmony-release-2026
-  KEY_ALIAS: harmony
-  KEY_PASSWORD: harmony-release-2026
+  # The release key lives in Actions Secrets, never in the repo. Every build is signed with the
+  # same key, so a new APK installs over the previous one.
+  KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+  KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+  KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+  KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+  # The certificate the APK must carry. If a build ever comes out signed by anything else, the
+  # job fails here instead of publishing an APK that would refuse to install over the last one.
+  EXPECTED_CERT_SHA256: ad2f014a39421ce2afffbb254152d85949d7ba8c83525f7d083af62f2312894a
 
 jobs:
   apk:
@@ -52,6 +55,17 @@ jobs:
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
 
+      - name: Write the signing key
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "KEYSTORE_BASE64 is empty: refusing to build an APK without the release key"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          test -s "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
@@ -72,8 +86,17 @@ jobs:
           unzip -l "$OUT" | grep 'assets/www/index.html'
           unzip -l "$OUT" | grep 'assets/www/engine.js'
           unzip -l "$OUT" | grep 'assets/www/fonts/IBMPlexSansArabic-Regular.woff2'
+
           echo "--- signature ---"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$OUT"
+          CERT=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$OUT" \
+            | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}' | head -1)
+          if [ "$CERT" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "signed by $CERT, expected $EXPECTED_CERT_SHA256 - refusing to publish"
+            exit 1
+          fi
+          echo "signed by the release key: $CERT"
+
           echo "--- badging ---"
           "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$OUT" | head -6
           echo "--- permissions ---"
@@ -95,7 +118,7 @@ jobs:
             echo
             echo "file: \`${{ env.APK_NAME }}\`"
             echo
-            echo "signed with the release key in android/keystore/release.jks"
+            echo "signed with the release key from Actions Secrets"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
@@ -115,5 +138,6 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "$APK_OUT" \
               --title "kk-harmony $GITHUB_REF_NAME" \
-              --notes "Harmony as an Android app, built from $GITHUB_SHA. Records with the mic or opens an audio file, finds the key, doubles the voice at two intervals, exports a WAV. No internet permission."
+              --notes "Harmony as an Android app, built from $GITHUB_SHA. Records with the mic or opens an audio file, finds the key, doubles the voice at two intervals, exports a WAV. No internet permission." \
+              --notes "Signed with a new key: uninstall any earlier kk-harmony build before installing this one."
           fi
