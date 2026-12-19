@@ -1,0 +1,117 @@
+name: build-apk
+
+# Builds the APK on a tag (v*) and attaches it to that release. The page and the engine are
+# copied into the app's assets first, so the APK is self-contained and the app needs no
+# INTERNET permission at all.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write # the tag run attaches the APK to a release
+
+env:
+  # The key ships in the repo on purpose: it is the same key on every build, so a new APK
+  # installs over the previous one. It is a build-stability key, not a secret - see the README.
+  KEYSTORE_PATH: ${{ github.workspace }}/android/keystore/release.jks
+  KEYSTORE_PASSWORD: harmony-release-2026
+  KEY_ALIAS: harmony
+  KEY_PASSWORD: harmony-release-2026
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # assets/www is gitignored: the page has one home (the repo root, which GitHub Pages
+      # serves) and it is copied in here.
+      - name: Copy the page into the app
+        run: bash tools/copy-assets.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The runner image ships the Android SDK with cmdline-tools in it. Installing the
+      # packages by hand instead of android-actions/setup-android@v3, which asks sdkmanager
+      # for the retired "tools" package and fails the job.
+      - name: Install the SDK packages the build asks for
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "no cmdline-tools under $SDK"; ls -la "$SDK" || true; exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build the APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Check the APK
+        run: |
+          set -euo pipefail
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          SIZE=$(stat -c%s "$APK")
+          echo "built $APK ($SIZE bytes)"
+          test "$SIZE" -gt 200000
+          OUT="$RUNNER_TEMP/kk-harmony-${GITHUB_REF_NAME:-manual}.apk"
+          cp "$APK" "$OUT"
+          unzip -l "$OUT" | grep 'assets/www/index.html'
+          unzip -l "$OUT" | grep 'assets/www/engine.js'
+          unzip -l "$OUT" | grep 'assets/www/fonts/IBMPlexSansArabic-Regular.woff2'
+          echo "--- signature ---"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$OUT"
+          echo "--- permissions ---"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$OUT"
+          PERMS=$("$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$OUT")
+          if echo "$PERMS" | grep -q 'android.permission.INTERNET'; then
+            echo "INTERNET permission found in the APK - refusing to publish"; exit 1
+          fi
+          echo "$PERMS" | grep -q 'android.permission.RECORD_AUDIO' || { echo "RECORD_AUDIO missing"; exit 1; }
+          echo "$PERMS" | grep -q 'android.permission.MODIFY_AUDIO_SETTINGS' || { echo "MODIFY_AUDIO_SETTINGS missing"; exit 1; }
+          echo "no INTERNET, mic permissions present: good"
+          echo "APK_OUT=$OUT" >> "$GITHUB_ENV"
+          echo "APK_NAME=$(basename "$OUT")" >> "$GITHUB_ENV"
+
+      - name: Summary
+        run: |
+          {
+            echo "### kk-harmony APK"
+            echo
+            echo "file: \`${{ env.APK_NAME }}\`"
+            echo
+            echo "signed with the release key in android/keystore/release.jks"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kk-harmony-apk
+          path: ${{ env.APK_OUT }}
+          if-no-files-found: error
+
+      - name: Attach the APK to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK_OUT" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK_OUT" \
+              --title "kk-harmony $GITHUB_REF_NAME" \
+              --notes "Harmony as an Android app, built from $GITHUB_SHA. Records with the mic or opens an audio file, finds the key, doubles the voice at two intervals, exports a WAV. No internet permission."
+          fi
