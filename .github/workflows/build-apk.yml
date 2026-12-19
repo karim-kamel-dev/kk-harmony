@@ -22,7 +22,7 @@ env:
   KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
   # The certificate the APK must carry. If a build ever comes out signed by anything else, the
   # job fails here instead of publishing an APK that would refuse to install over the last one.
-  EXPECTED_CERT_SHA256: ad2f014a39421ce2afffbb254152d85949d7ba8c83525f7d083af62f2312894a
+  EXPECTED_CERT_SHA256: ad2f014a39421cce2affbb254152d85949d7ba8c83525f7d083af62f2312894a
 
 jobs:
   apk:
