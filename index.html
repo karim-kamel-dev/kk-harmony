@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08090c">
+<title>هارموني — تجربة</title>
+<style>
+  :root{
+    --bg:#08090c; --panel:rgba(255,255,255,.045); --line:rgba(255,255,255,.08);
+    --text:#e9edf3; --dim:#8b94a3; --accent:#8b7bff; --accent2:#37d6b4;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif;
+    -webkit-font-smoothing:antialiased; overscroll-behavior:none}
+  body{min-height:100dvh}
+  #app{display:flex; flex-direction:column; gap:9px; padding:14px 12px calc(14px + env(safe-area-inset-bottom));
+    max-width:520px; margin:0 auto; min-height:100dvh}
+  header{display:flex; align-items:baseline; gap:10px; padding:2px 2px 4px}
+  .title{font-size:21px; font-weight:800; letter-spacing:.2px}
+  .sub{font-size:12.5px; color:var(--dim)}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:11px 12px}
+  .row{display:flex; align-items:center; gap:9px}
+  .lbl{font-size:13px; color:var(--dim); min-width:44px}
+  button{font-family:inherit; color:var(--text); border:1px solid var(--line);
+    background:rgba(255,255,255,.06); border-radius:12px; height:42px; padding:0 13px;
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    font-size:14.5px; font-weight:600; cursor:pointer; transition:transform .08s, background .15s}
+  button:active{transform:scale(.975)}
+  button:disabled{opacity:.38; pointer-events:none}
+  button svg{width:18px; height:18px; flex:none}
+  .btn.primary{background:linear-gradient(180deg,#9587ff,#6f5df2); border-color:rgba(255,255,255,.18); color:#fff}
+  .btn.rec{background:linear-gradient(180deg,#ff6b81,#e14b63); border-color:rgba(255,255,255,.18); color:#fff}
+  .grow{flex:1}
+  .meta{font-size:12.5px; color:var(--dim); text-align:left; direction:ltr; flex:1; min-width:0;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .meter{height:4px; border-radius:3px; background:rgba(255,255,255,.07); margin-top:9px; overflow:hidden}
+  .meter i{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--accent2),#8b7bff); transition:width .06s linear}
+  .round{width:52px; height:52px; border-radius:50%; padding:0}
+  .round svg{width:22px; height:22px}
+  .ab{display:flex; flex:1; background:rgba(255,255,255,.05); border:1px solid var(--line);
+    border-radius:12px; padding:3px; gap:3px}
+  .ab button{flex:1; height:36px; border:0; background:transparent; color:var(--dim); font-size:13.5px; border-radius:9px}
+  .ab button.on{background:rgba(139,123,255,.22); color:#fff; box-shadow:inset 0 0 0 1px rgba(139,123,255,.5)}
+  .bar{height:5px; border-radius:3px; background:rgba(255,255,255,.08); margin-top:11px; overflow:hidden}
+  .bar i{display:block; height:100%; width:0%; background:var(--accent)}
+  .time{display:flex; justify-content:space-between; font-size:11px; color:var(--dim); margin-top:5px; direction:ltr}
+  select{font-family:inherit; color:var(--text); background:rgba(255,255,255,.07);
+    border:1px solid var(--line); border-radius:10px; height:34px; padding:0 8px; font-size:13.5px;
+    appearance:none; -webkit-appearance:none; max-width:100%}
+  .tag{font-size:11.5px; color:var(--accent2); border:1px solid rgba(55,214,180,.35);
+    background:rgba(55,214,180,.1); border-radius:999px; padding:3px 9px; white-space:nowrap}
+  .vrow{display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"lab sel pct" "sld sld sld";
+    gap:7px 8px; align-items:center; padding:8px 0}
+  .vrow+.vrow{border-top:1px solid rgba(255,255,255,.06)}
+  .vrow .lbl{grid-area:lab; min-width:auto}
+  .vrow select{grid-area:sel}
+  .vrow .pct{grid-area:pct; font-size:12px; color:var(--dim); min-width:38px; text-align:left; direction:ltr}
+  .vrow input[type=range]{grid-area:sld; width:100%; margin:0; accent-color:var(--accent); height:22px}
+  #exportBtn{width:100%; height:46px; font-size:15px}
+  .status{font-size:12.5px; color:var(--dim); text-align:center; min-height:16px}
+  .status b{color:var(--text); font-weight:600}
+  .note{font-size:11.5px; color:#6f7787; text-align:center; line-height:1.5; margin-top:-2px}
+  .err{color:#ff8b9c}
+  @media (max-height:700px){
+    #app{gap:7px; padding-top:9px}
+    .round{width:46px;height:46px}
+    .panel{padding:9px 11px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title">هارموني</div>
+    <div class="sub">صوتك مضاعف على مسافة موسيقية</div>
+  </header>
+
+  <section class="panel">
+    <div class="row">
+      <button id="recBtn" class="btn primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span id="recLabel">سجّل</span>
+      </button>
+      <button id="fileBtn" class="btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+        <span>ملف</span>
+      </button>
+      <div class="meta" id="meta">مفيش تسجيل لسه</div>
+    </div>
+    <div class="meter"><i id="meterFill"></i></div>
+    <input type="file" id="fileInput" accept="audio/*" hidden>
+  </section>
+
+  <section class="panel">
+    <div class="row">
+      <button id="playBtn" class="btn round" disabled>
+        <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+      </button>
+      <div class="ab" id="ab">
+        <button data-ab="orig">الأصلي</button>
+        <button data-ab="harm" class="on">+ هارموني</button>
+      </div>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="time"><span id="tCur">0:00</span><span id="tTot">0:00</span></div>
+  </section>
+
+  <section class="panel">
+    <div class="row">
+      <span class="lbl">المقام</span>
+      <select id="keySel" disabled></select>
+      <span class="tag" id="keyTag">—</span>
+    </div>
+  </section>
+
+  <section class="panel" id="voices">
+    <div class="vrow">
+      <span class="lbl">صوت ١</span>
+      <select class="ivs" data-v="0"></select>
+      <span class="pct" id="pct0">80%</span>
+      <input type="range" class="lvl" data-v="0" min="0" max="120" step="5" value="80">
+    </div>
+    <div class="vrow">
+      <span class="lbl">صوت ٢</span>
+      <select class="ivs" data-v="1"></select>
+      <span class="pct" id="pct1">60%</span>
+      <input type="range" class="lvl" data-v="1" min="0" max="120" step="5" value="60">
+    </div>
+  </section>
+
+  <button id="exportBtn" class="btn" disabled>احفظ WAV</button>
+  <div class="status" id="status">سجّل صوتك أو اختار ملف</div>
+  <div class="note">هارموني بس — من غير تصحيح نغمة، عشان تسمع حاجة واحدة</div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = window.HarmonyEngine;
+  var $ = function (id) { return document.getElementById(id); };
+  var tick = function () { return new Promise(function (r) { setTimeout(r, 20); }); };
+
+  var state = {
+    mono: null, rate: 48000, dur: 0, source: '',
+    prep: null, key: null, keyAuto: true,
+    voices: [null, null], levels: [0.8, 0.6],
+    ivs: ['d3', 'd5'],
+    ab: 'harm',
+    bufOrig: null, bufHarm: null, mixed: null,
+    playing: false, startedAt: 0, offset: 0,
+    busy: false
+  };
+
+  var ctx = null, srcO = null, srcH = null, gO = null, gH = null, master = null;
+  var recStream = null, recorder = null, recChunks = [], recTimer = null, recStart = 0, analyser = null, rafMeter = 0;
+
+  /* ---------- audio context ---------- */
+  function getCtx() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.92;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  function fmt(sec) {
+    sec = Math.max(0, sec || 0);
+    var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function setStatus(html, isErr) {
+    var el = $('status');
+    el.innerHTML = html;
+    el.className = 'status' + (isErr ? ' err' : '');
+  }
+
+  /* ---------- interval selects ---------- */
+  E.INTERVALS.forEach(function (iv) {
+    document.querySelectorAll('.ivs').forEach(function (sel) {
+      var o = document.createElement('option');
+      o.value = iv.id; o.textContent = iv.label;
+      sel.appendChild(o);
+    });
+  });
+  document.querySelectorAll('.ivs').forEach(function (sel) {
+    var v = +sel.dataset.v;
+    sel.value = state.ivs[v];
+    sel.addEventListener('change', function () {
+      state.ivs[v] = sel.value;
+      if (state.mono) runRender();
+    });
+  });
+
+  /* ---------- key select ---------- */
+  (function buildKeys() {
+    var sel = $('keySel');
+    for (var mode = 0; mode < 2; mode++) {
+      var modeName = mode === 0 ? 'major' : 'minor';
+      for (var t = 0; t < 12; t++) {
+        var o = document.createElement('option');
+        o.value = t + ':' + modeName;
+        o.textContent = E.NOTE_NAMES[t] + ' ' + modeName;
+        sel.appendChild(o);
+      }
+    }
+    sel.addEventListener('change', function () {
+      if (!state.prep) return;
+      var parts = sel.value.split(':');
+      state.key = { tonic: +parts[0], mode: parts[1] };
+      state.keyAuto = false;
+      $('keyTag').textContent = 'انت اختارت';
+      runRender();
+    });
+  })();
+
+  /* ---------- levels ---------- */
+  document.querySelectorAll('.lvl').forEach(function (el) {
+    el.addEventListener('input', function () {
+      var v = +el.dataset.v;
+      state.levels[v] = +el.value / 100;
+      $('pct' + v).textContent = el.value + '%';
+      if (state.voices[0] || state.voices[1]) remixSoon();
+    });
+  });
+  var remixT = 0;
+  function remixSoon() {
+    clearTimeout(remixT);
+    remixT = setTimeout(function () {
+      var pos = currentPos();
+      var was = state.playing;
+      stopPlayback();
+      buildBuffers();
+      if (was) playFrom(pos);
+    }, 120);
+  }
+
+  /* ---------- load audio ---------- */
+  function setMeta() {
+    if (!state.mono) { $('meta').textContent = 'مفيش تسجيل لسه'; return; }
+    $('meta').textContent = fmt(state.dur) + ' · ' + (state.rate / 1000).toFixed(1) + 'kHz';
+  }
+
+  function decode(ab, sourceName) {
+    setStatus('بفتح الملف…');
+    getCtx().decodeAudioData(ab).then(function (buf) {
+      var n = buf.length;
+      var mono = new Float32Array(n);
+      var ch = buf.numberOfChannels;
+      for (var c = 0; c < ch; c++) {
+        var d = buf.getChannelData(c);
+        for (var i = 0; i < n; i++) mono[i] += d[i] / ch;
+      }
+      state.mono = mono;
+      state.rate = buf.sampleRate;
+      state.dur = n / buf.sampleRate;
+      state.source = sourceName || '';
+      state.voices = [null, null];
+      state.prep = null;
+      state.keyAuto = true;
+      setMeta();
+      $('tTot').textContent = fmt(state.dur);
+      if (state.dur > 180) {
+        setStatus('التسجيل أطول من ٣ دقايق — قصّ جزء أقصر وجرب تاني', true);
+        return;
+      }
+      runAll();
+    }).catch(function (err) {
+      setStatus('الملف ده مش مقروء (' + (err && err.name ? err.name : 'خطأ') + ')', true);
+    });
+  }
+
+  /* ---------- analysis + render ---------- */
+  function runAll() {
+    if (!state.mono || state.busy) return;
+    state.busy = true;
+    stopPlayback();
+    var t0 = Date.now();
+    setStatus('بقرا النغمة والمقام…');
+    tick().then(function () {
+      state.prep = E.prepare(state.mono, state.rate);
+      if (state.keyAuto) state.key = state.prep.key;
+      applyKeyUI();
+      return tick();
+    }).then(function () {
+      setStatus('بظبط الهارموني…');
+      return tick();
+    }).then(function () {
+      var res = E.renderAll(state.prep, state.rate, state.key, state.ivs[0], state.ivs[1]);
+      state.voices = res.voices;
+      buildBuffers();
+      var ms = Date.now() - t0;
+      var notes = state.prep.notes.length;
+      setStatus('خلص في <b>' + (ms / 1000).toFixed(1) + ' ثانية</b> · ' + notes + ' نغمة');
+      $('playBtn').disabled = false;
+      $('exportBtn').disabled = false;
+      $('keySel').disabled = false;
+      state.busy = false;
+    }).catch(function (err) {
+      state.busy = false;
+      setStatus('حصل خطأ: ' + (err && err.message ? err.message : err), true);
+      console.error(err);
+    });
+  }
+
+  function runRender() {
+    if (!state.prep || state.busy) return;
+    state.busy = true;
+    var pos = currentPos();
+    var was = state.playing;
+    stopPlayback();
+    var t0 = Date.now();
+    setStatus('بظبط الهارموني…');
+    tick().then(function () {
+      var res = E.renderAll(state.prep, state.rate, state.key, state.ivs[0], state.ivs[1]);
+      state.voices = res.voices;
+      buildBuffers();
+      setStatus('خلص في <b>' + ((Date.now() - t0) / 1000).toFixed(1) + ' ثانية</b>');
+      state.busy = false;
+      if (was) playFrom(Math.min(pos, state.dur - 0.1));
+    }).catch(function (err) {
+      state.busy = false;
+      setStatus('حصل خطأ: ' + (err && err.message ? err.message : err), true);
+    });
+  }
+
+  function applyKeyUI() {
+    var k = state.key;
+    $('keySel').value = k.tonic + ':' + k.mode;
+    var conf = k.confident ? '' : ' · مش متأكد';
+    $('keyTag').textContent = (state.keyAuto ? 'من صوتك' : 'انت اختارت');
+    if (state.keyAuto && !k.confident) $('keyTag').textContent = 'من صوتك · مش متأكد';
+  }
+
+  function buildBuffers() {
+    var c = getCtx();
+    var mixed = E.mix(state.mono, [
+      { data: state.voices[0], level: state.levels[0] },
+      { data: state.voices[1], level: state.levels[1] }
+    ]);
+    state.mixed = mixed.data;
+    if (state.bufOrig) { state.bufOrig = null; state.bufHarm = null; }
+    state.bufOrig = c.createBuffer(1, state.mono.length, state.rate);
+    state.bufOrig.copyToChannel(state.mono, 0);
+    state.bufHarm = c.createBuffer(1, mixed.data.length, state.rate);
+    state.bufHarm.copyToChannel(mixed.data, 0);
+  }
+
+  /* ---------- playback ---------- */
+  function stopPlayback() {
+    if (srcO) { try { srcO.stop(); } catch (e) {} srcO.disconnect(); srcO = null; }
+    if (srcH) { try { srcH.stop(); } catch (e) {} srcH.disconnect(); srcH = null; }
+    if (gO) { gO.disconnect(); gO = null; }
+    if (gH) { gH.disconnect(); gH = null; }
+    state.playing = false;
+    setPlayIcon(false);
+  }
+
+  function setPlayIcon(playing) {
+    $('playIcon').innerHTML = playing
+      ? '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>'
+      : '<path d="M8 5.5v13l11-6.5z"/>';
+  }
+
+  function currentPos() {
+    if (!state.playing || !ctx) return state.offset;
+    return Math.min(state.dur, state.offset + (ctx.currentTime - state.startedAt));
+  }
+
+  function playFrom(offset) {
+    if (!state.bufOrig || !state.bufHarm) return;
+    stopPlayback();
+    var c = getCtx();
+    offset = Math.max(0, Math.min(offset, state.dur - 0.05));
+    var t0 = c.currentTime + 0.05;
+    srcO = c.createBufferSource(); srcO.buffer = state.bufOrig;
+    srcH = c.createBufferSource(); srcH.buffer = state.bufHarm;
+    gO = c.createGain(); gH = c.createGain();
+    gO.gain.value = state.ab === 'orig' ? 1 : 0;
+    gH.gain.value = state.ab === 'harm' ? 1 : 0;
+    srcO.connect(gO); gO.connect(master);
+    srcH.connect(gH); gH.connect(master);
+    srcO.start(t0, offset);
+    srcH.start(t0, offset);
+    state.playing = true;
+    state.offset = offset;
+    state.startedAt = t0;
+    setPlayIcon(true);
+    srcO.onended = function () {
+      if (state.playing && currentPos() >= state.dur - 0.1) {
+        stopPlayback();
+        state.offset = 0;
+        $('barFill').style.width = '0%';
+        $('tCur').textContent = '0:00';
+      }
+    };
+    loopUI();
+  }
+
+  var uiRaf = 0;
+  function loopUI() {
+    cancelAnimationFrame(uiRaf);
+    function step() {
+      if (!state.playing) return;
+      var p = currentPos();
+      $('barFill').style.width = (100 * p / state.dur).toFixed(2) + '%';
+      $('tCur').textContent = fmt(p);
+      uiRaf = requestAnimationFrame(step);
+    }
+    uiRaf = requestAnimationFrame(step);
+  }
+
+  $('playBtn').addEventListener('click', function () {
+    if (state.playing) {
+      state.offset = currentPos();
+      stopPlayback();
+    } else {
+      playFrom(state.offset >= state.dur - 0.2 ? 0 : state.offset);
+    }
+  });
+
+  document.querySelectorAll('#ab button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      setAB(b.dataset.ab);
+    });
+  });
+
+  function setAB(mode) {
+    state.ab = mode;
+    document.querySelectorAll('#ab button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.ab === mode);
+    });
+    if (gO && gH && ctx) {
+      var t = ctx.currentTime;
+      gO.gain.setTargetAtTime(mode === 'orig' ? 1 : 0, t, 0.008);
+      gH.gain.setTargetAtTime(mode === 'harm' ? 1 : 0, t, 0.008);
+    }
+  }
+
+  /* ---------- recording ---------- */
+  function pickMime() {
+    var list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    for (var i = 0; i < list.length; i++) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(list[i])) return list[i];
+    }
+    return '';
+  }
+
+  function startRec() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('الميكروفون مش متاح هنا — استخدم «ملف»', true);
+      return;
+    }
+    setStatus('بفتح الميكروفون…');
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    }).then(function (stream) {
+      recStream = stream;
+      var c = getCtx();
+      var src = c.createMediaStreamSource(stream);
+      analyser = c.createAnalyser();
+      analyser.fftSize = 1024;
+      src.connect(analyser);
+      var data = new Uint8Array(analyser.fftSize);
+      var meter = $('meterFill');
+      (function meterLoop() {
+        if (!analyser) return;
+        analyser.getByteTimeDomainData(data);
+        var peak = 0;
+        for (var i = 0; i < data.length; i++) {
+          var v = Math.abs(data[i] - 128) / 128;
+          if (v > peak) peak = v;
+        }
+        meter.style.width = Math.min(100, peak * 140).toFixed(1) + '%';
+        rafMeter = requestAnimationFrame(meterLoop);
+      })();
+
+      var mime = pickMime();
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      recChunks = [];
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+      recorder.onstop = function () {
+        var blob = new Blob(recChunks, { type: recorder.mimeType || 'audio/webm' });
+        cleanupRec();
+        setStatus('بفك التسجيل…');
+        blob.arrayBuffer().then(function (ab) { decode(ab, 'تسجيل'); });
+      };
+      recorder.start();
+      recStart = Date.now();
+      $('recBtn').classList.remove('primary');
+      $('recBtn').classList.add('rec');
+      $('recLabel').textContent = 'قِف';
+      setStatus('بسجّل… <b>0:00</b>');
+      clearInterval(recTimer);
+      recTimer = setInterval(function () {
+        var s = (Date.now() - recStart) / 1000;
+        setStatus('بسجّل… <b>' + fmt(s) + '</b>');
+      }, 250);
+    }).catch(function (err) {
+      setStatus('الميكروفون مش مفتوح (' + (err && err.name ? err.name : 'خطأ') + ') — استخدم «ملف»', true);
+    });
+  }
+
+  function cleanupRec() {
+    clearInterval(recTimer);
+    cancelAnimationFrame(rafMeter);
+    analyser = null;
+    $('meterFill').style.width = '0%';
+    $('recBtn').classList.add('primary');
+    $('recBtn').classList.remove('rec');
+    $('recLabel').textContent = 'سجّل';
+    if (recStream) { recStream.getTracks().forEach(function (t) { t.stop(); }); recStream = null; }
+    recorder = null;
+  }
+
+  $('recBtn').addEventListener('click', function () {
+    if (recorder && recorder.state === 'recording') {
+      recorder.stop();
+    } else {
+      startRec();
+    }
+  });
+
+  $('fileBtn').addEventListener('click', function () { $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    setStatus('بفتح الملف…');
+    f.arrayBuffer().then(function (ab) { decode(ab, f.name); });
+    e.target.value = '';
+  });
+
+  /* ---------- export ---------- */
+  $('exportBtn').addEventListener('click', function () {
+    if (!state.mixed) return;
+    var wav = E.encodeWav(state.mixed, state.rate);
+    var blob = new Blob([wav], { type: 'audio/wav' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'harmony-' + Date.now().toString().slice(-6) + '.wav';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+    setStatus('اتحفظ في التنزيلات');
+  });
+
+  setMeta();
+
+  // test hook (harmless in normal use)
+  window.__h = { decode: decode, state: state };
+})();
+</script>
+</body>
+</html>
