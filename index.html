@@ -119,14 +119,14 @@
     <div class="vrow">
       <span class="lbl">صوت ١</span>
       <select class="ivs" data-v="0"></select>
-      <span class="pct" id="pct0">80%</span>
-      <input type="range" class="lvl" data-v="0" min="0" max="120" step="5" value="80">
+      <span class="pct" id="pct0">15%</span>
+      <input type="range" class="lvl" data-v="0" min="0" max="1000" step="1" value="435">
     </div>
     <div class="vrow">
       <span class="lbl">صوت ٢</span>
       <select class="ivs" data-v="1"></select>
-      <span class="pct" id="pct1">60%</span>
-      <input type="range" class="lvl" data-v="1" min="0" max="120" step="5" value="60">
+      <span class="pct" id="pct1">15%</span>
+      <input type="range" class="lvl" data-v="1" min="0" max="1000" step="1" value="435">
     </div>
   </section>
 
@@ -146,7 +146,7 @@
   var state = {
     mono: null, rate: 48000, dur: 0, source: '',
     prep: null, key: null, keyAuto: true,
-    voices: [null, null], levels: [0.8, 0.6],
+    voices: [null, null], levels: [0.15, 0.15],
     ivs: ['d3', 'd5'],
     ab: 'harm',
     bufOrig: null, bufHarm: null, mixed: null,
@@ -221,11 +221,20 @@
   })();
 
   /* ---------- levels ---------- */
+  // Slider travel is curved: the low end (where the harmony sits) gets most of it,
+  // the top stays reachable. Position 0..1000 -> level 0..1.2.
+  var LVL_MAX = 1.2, LVL_K = 2.5;
+  function posToLevel(p) { return LVL_MAX * Math.pow(p / 1000, LVL_K); }
+  function levelToPos(l) { return Math.round(1000 * Math.pow(Math.min(1, l / LVL_MAX), 1 / LVL_K)); }
+
   document.querySelectorAll('.lvl').forEach(function (el) {
+    var v = +el.dataset.v;
+    el.value = levelToPos(state.levels[v]);
+    $('pct' + v).textContent = Math.round(state.levels[v] * 100) + '%';
     el.addEventListener('input', function () {
-      var v = +el.dataset.v;
-      state.levels[v] = +el.value / 100;
-      $('pct' + v).textContent = el.value + '%';
+      var lvl = posToLevel(+el.value);
+      state.levels[v] = lvl;
+      $('pct' + v).textContent = Math.round(lvl * 100) + '%';
       if (state.voices[0] || state.voices[1]) remixSoon();
     });
   });
