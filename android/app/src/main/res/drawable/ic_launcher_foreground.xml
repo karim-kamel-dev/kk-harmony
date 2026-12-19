@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- two voices, one above the other: the lead and the harmony -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <path
+      android:pathData="M28,46 C34,32 42,32 48,46 S62,60 68,46 S78,32 84,46"
+      android:strokeColor="#8B7BFF" android:strokeWidth="5"
+      android:strokeLineCap="round" android:strokeLineJoin="round"
+      android:fillColor="#00000000" />
+  <path
+      android:pathData="M28,64 C34,50 42,50 48,64 S62,78 68,64 S78,50 84,64"
+      android:strokeColor="#37D6B4" android:strokeWidth="5"
+      android:strokeLineCap="round" android:strokeLineJoin="round"
+      android:fillColor="#00000000" />
+</vector>
