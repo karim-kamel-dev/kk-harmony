@@ -6,19 +6,27 @@
 <meta name="theme-color" content="#08090c">
 <title>هارموني — تجربة</title>
 <style>
+  @font-face{
+    font-family:"Plex Arabic"; font-style:normal; font-weight:400; font-display:block;
+    src:url("fonts/IBMPlexSansArabic-Regular.woff2") format("woff2");
+  }
+  @font-face{
+    font-family:"Plex Arabic"; font-style:normal; font-weight:600; font-display:block;
+    src:url("fonts/IBMPlexSansArabic-SemiBold.woff2") format("woff2");
+  }
   :root{
     --bg:#08090c; --panel:rgba(255,255,255,.045); --line:rgba(255,255,255,.08);
     --text:#e9edf3; --dim:#8b94a3; --accent:#8b7bff; --accent2:#37d6b4;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
-    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif;
+    font-family:"Plex Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif;
     -webkit-font-smoothing:antialiased; overscroll-behavior:none}
   body{min-height:100dvh}
   #app{display:flex; flex-direction:column; gap:9px; padding:14px 12px calc(14px + env(safe-area-inset-bottom));
     max-width:520px; margin:0 auto; min-height:100dvh}
   header{display:flex; align-items:baseline; gap:10px; padding:2px 2px 4px}
-  .title{font-size:21px; font-weight:800; letter-spacing:.2px}
+  .title{font-size:21px; font-weight:600; letter-spacing:.2px}
   .sub{font-size:12.5px; color:var(--dim)}
   .panel{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:11px 12px}
   .row{display:flex; align-items:center; gap:9px}
@@ -549,16 +557,37 @@
   $('exportBtn').addEventListener('click', function () {
     if (!state.mixed) return;
     var wav = E.encodeWav(state.mixed, state.rate);
+    var name = 'harmony-' + Date.now().toString().slice(-6) + '.wav';
+    if (window.AndroidSave) { saveInApp(new Uint8Array(wav), name); return; }
     var blob = new Blob([wav], { type: 'audio/wav' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'harmony-' + Date.now().toString().slice(-6) + '.wav';
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
     setStatus('اتحفظ في التنزيلات');
   });
+
+  // Inside the Android app the page runs in a WebView, which does not save a blob link on its
+  // own: the WAV goes through the app's Saver into Downloads, in chunks.
+  function saveInApp(bytes, name) {
+    if (window.AndroidSave.begin(name, 'audio/wav') !== 'OK') {
+      setStatus('مش قادر أحفظ الملف', true);
+      return;
+    }
+    var CHUNK = 32768;
+    for (var i = 0; i < bytes.length; i += CHUNK) {
+      var b64 = btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK)));
+      if (window.AndroidSave.chunk(b64) !== 'OK') {
+        window.AndroidSave.abort();
+        setStatus('مش قادر أحفظ الملف', true);
+        return;
+      }
+    }
+    setStatus(window.AndroidSave.end() === 'OK' ? 'اتحفظ في التنزيلات' : 'مش قادر أحفظ الملف');
+  }
 
   setMeta();
 
