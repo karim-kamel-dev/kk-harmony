@@ -74,6 +74,8 @@ jobs:
           unzip -l "$OUT" | grep 'assets/www/fonts/IBMPlexSansArabic-Regular.woff2'
           echo "--- signature ---"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$OUT"
+          echo "--- badging ---"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$OUT" | head -6
           echo "--- permissions ---"
           "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$OUT"
           PERMS=$("$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$OUT")
